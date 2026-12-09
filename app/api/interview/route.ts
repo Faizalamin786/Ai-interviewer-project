@@ -63,6 +63,7 @@ Rules:
     const question = await askLLM({ system, messages: history });
     return Response.json({ question });
   } catch (e) {
+     console.error("Interview route error:", e);  
     const message = e instanceof Error ? e.message : "Something went wrong";
     return Response.json({ error: message }, { status: 500 });
   }

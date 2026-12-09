@@ -1,5 +1,5 @@
 // If you get a 404 or model error, check the current model name in Google AI Studio
-const MODEL = "gemini-2.5-flash";
+const MODEL =  "gemini-3.5-flash-lite";
 
 export type Message = {
   role: "user" | "model";
