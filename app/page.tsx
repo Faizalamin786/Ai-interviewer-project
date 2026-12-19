@@ -31,7 +31,7 @@ const BTN = "min-h-11 rounded border border-gray-300 px-4 py-2 text-sm dark:bord
 const BTN_PRIMARY = "min-h-11 rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50";
 
 type Phase = "setup" | "interview" | "done";
-type Status = "idle" | "thinking" | "speaking" | "listening";
+type Status = "idle" | "thinking" | "speaking" | "ready" | "listening";
 type ResumeState = "none" | "reading" | "ready" | "error";
 type Turn = {
   question: string;
@@ -232,7 +232,7 @@ export default function Home() {
       await speakWith(question);
       if (endedRef.current) return;
 
-      startListening();
+      setStatus("ready");
     } catch (e) {
       setStatus("idle");
       alert(e instanceof Error ? e.message : "An error occurred");
@@ -298,7 +298,8 @@ export default function Home() {
       onFinal: (text) => {
         if (endedRef.current || id !== listenIdRef.current) return;
         if (!text) {
-          startListening(); // nothing heard, listen again
+          setLive("");
+          setStatus("ready");
           return;
         }
         submitAnswer(text);
@@ -306,20 +307,20 @@ export default function Home() {
     });
   }
 
-  async function repeatQuestion() {
-    if (status !== "listening") return;
-    listenIdRef.current++; // ignore whatever the old recognizer returns
-    recRef.current?.stop();
-    setLive("");
-    setCountdown({ ms: null, key: 0 });
-    setStatus("speaking");
-    await speakWith(historyRef.current[historyRef.current.length - 1].text);
-    if (endedRef.current) return;
-    startListening();
-  }
+async function repeatQuestion() {
+  if (status !== "listening" && status !== "ready") return;
+  listenIdRef.current++; // purane recognizer ka result ignore hoga
+  recRef.current?.stop();
+  setLive("");
+  setCountdown({ ms: null, key: 0 });
+  setStatus("speaking");
+  await speakWith(historyRef.current[historyRef.current.length - 1].text);
+  if (endedRef.current) return;
+  setStatus("ready"); // pehle yahan startListening() tha
+}
 
   function skipQuestion() {
-    if (status !== "listening") return;
+    if (status !== "listening" && status !== "ready") return;
     listenIdRef.current++;
     recRef.current?.stop();
     submitAnswer("", true);
@@ -451,6 +452,7 @@ export default function Home() {
     idle: "Ready",
     thinking: "AI is thinking...",
     speaking: "Interviewer is speaking...",
+     ready: "Press Speak when you are ready to answer.",
     listening: 'Speak now. Pause, say "done", or tap Done when finished.',
   };
 
@@ -845,22 +847,32 @@ export default function Home() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {status === "listening" && (
-          <>
-            <button
-              onClick={() => recRef.current?.stop()}
-              className="min-h-11 flex-1 rounded bg-green-600 px-4 py-2 text-white sm:flex-none"
-            >
-              Done
-            </button>
-            <button onClick={repeatQuestion} className={`${BTN} flex-1 sm:flex-none`}>
-              Repeat question
-            </button>
-            <button onClick={skipQuestion} className={`${BTN} flex-1 sm:flex-none`}>
-              Skip
-            </button>
-          </>
-        )}
+       {status === "ready" && (
+  <button
+    onClick={startListening}
+    className="min-h-11 flex-1 rounded bg-blue-600 px-4 py-2 font-medium text-white sm:flex-none"
+  >
+    🎤 Speak
+  </button>
+)}
+{status === "listening" && (
+  <button
+    onClick={() => recRef.current?.stop()}
+    className="min-h-11 flex-1 rounded bg-green-600 px-4 py-2 text-white sm:flex-none"
+  >
+    Done
+  </button>
+)}
+{(status === "ready" || status === "listening") && (
+  <>
+    <button onClick={repeatQuestion} className={`${BTN} flex-1 sm:flex-none`}>
+      Repeat question
+    </button>
+    <button onClick={skipQuestion} className={`${BTN} flex-1 sm:flex-none`}>
+      Skip
+    </button>
+  </>
+)}
         <button
           onClick={() => finishInterview(false)}
           className={`${BTN} flex-1 sm:flex-none`}
